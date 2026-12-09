@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Local quickstart: DB under runtime/, private credentials outside the project.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+py=.venv/bin/python
+secrets="${XDG_CONFIG_HOME:-$HOME/.config}/lfw-attendance-demo"
+command="${1:-help}"
+if (($#)); then shift; fi
+case "$command" in
+  init)
+    if [[ -e runtime/attendance.sqlite ]]; then
+      echo "The public demo gallery is already initialized." >&2
+      exit 1
+    fi
+    mkdir -p "$secrets"
+    "$py" - "$secrets" <<'PY'
+import os, secrets, sys
+from pathlib import Path
+from cryptography.fernet import Fernet
+base = Path(sys.argv[1])
+for name, value in (("embedding.key", Fernet.generate_key()), ("operator.password", secrets.token_urlsafe(24).encode())):
+    try:
+        with (base/name).open("xb") as f:
+            f.write(value+b"\n")
+    except FileExistsError:
+        pass
+PY
+    export ATTENDANCE_KEY="$(<"$secrets/embedding.key")"
+    exec "$py" -m prototype.demo init "$@"
+    ;;
+  probe|camera)
+    export ATTENDANCE_KEY="$(<"$secrets/embedding.key")"
+    exec "$py" -m prototype.demo "$command" "$@"
+    ;;
+  serve)
+    echo "Open http://127.0.0.1:5050 · username: operator · password file: $secrets/operator.password"
+    export ATTENDANCE_ADMIN_PASSWORD="$(<"$secrets/operator.password")"
+    exec "$py" -m dashboard.app
+    ;;
+  *)
+    echo 'Usage: bash scripts/desk {init|probe|camera|serve} [options]'
+    ;;
+esac

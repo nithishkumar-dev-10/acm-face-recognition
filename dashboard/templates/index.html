@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Attendance desk · Public prototype</title>
+<style>
+:root{font:16px/1.5 system-ui;color:#192d3d;background:#eef3f5}body{max-width:68rem;margin:auto;padding:2rem 1rem}
+header{border-top:.4rem solid #08796d}h1{font-size:2.3rem;margin:.2rem 0}h2{font-size:1.2rem}
+section{background:white;border:1px solid #d1dfe4;border-radius:.6rem;margin:1rem 0;padding:1rem;overflow-x:auto}
+label{display:block;margin:.5rem 0}button,select,input{padding:.5rem;font:inherit}button{background:#075d53;color:white;border:0;border-radius:.3rem}
+table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:.45rem;border-bottom:1px solid #d8e2e5}
+small{color:#445d68}.message{background:#d6f2df;padding:.6rem}.badge{text-transform:uppercase;letter-spacing:.13em;color:#086b60;font-weight:700}
+</style></head><body>
+<header><p class="badge">Hostel prototype / Public LFW demo</p><h1>Attendance desk</h1>
+<small>{{ cfg.rules.gate }} · {{ cfg.rules.zone }} · {{ cfg.rules.opens }}–{{ cfg.rules.closes }}
+ · {{ roster|length }} roster members · Fixed reference</small></header>
+{% for msg in get_flashed_messages() %}<p role="status" class="message">{{ msg }}</p>{% endfor %}
+<section><h2>Verified fallback</h2><p>Check the person's ID or card independently before recording attendance.</p>
+<form method="post" action="{{ url_for('fallback') }}">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<label>Roster member <select name="person" required><option value="">Select identity</option>
+{% for r in roster %}<option>{{ r.person }}</option>{% endfor %}</select></label>
+<label>Verification <select name="method"><option value="manual_id">Manual ID check</option><option value="rfid">Operator-verified RFID card</option></select></label>
+<label>Reason <input name="reason" required maxlength="160" placeholder="e.g. uncertain match"></label>
+<button>Record verified attendance</button></form></section>
+<section><h2>Recent attendance</h2><table><tr><th>Identity</th><th>Time</th><th>Method</th><th>Status</th></tr>
+{% for r in rows %}<tr><td>{{ r.person }}</td><td>{{ r.at }}</td><td>{{ r.method }}</td><td>{{ r.status }}</td></tr>
+{% else %}<tr><td colspan="4">No attendance recorded.</td></tr>{% endfor %}</table></section>
+<section><h2>Custom LFW 1:N evaluation</h2><table><tr><th>Anchors / requested</th><th>Genuine / unknown probes</th><th>FPIR</th><th>FNIR</th><th>Rank-1</th></tr>
+{% for size, r in results.items() %}<tr><td>{{ r.enrolled }} / {{ size }}</td><td>{{ r.metrics.genuine }} / {{ r.metrics.unknown }}</td>
+{% for k in ['fpir','fnir','rank1'] %}<td>{{ '%.2f%%'|format(100*r.metrics[k]) }}</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="5">No matching held-out evaluation report.</td></tr>{% endfor %}</table>
+<small>Still images only. No controlled beard, haircut, aging, webcam or spoof test.</small></section>
+<section><h2>Access and activity</h2><table><tr><th>Time</th><th>Actor</th><th>Event</th><th>Detail</th></tr>
+{% for e in events %}<tr><td>{{ e.at }}</td><td>{{ e.actor }}</td><td>{{ e.event }}</td><td>{{ e.detail }}</td></tr>{% endfor %}</table></section>
+</body></html>

@@ -1,0 +1,16 @@
+{
+  "manifest": "7f5668c9d9c3dbe6fa152232f56220dbbb3bbe0f39d6555e9e0bab1efee6b406",
+  "profile": {
+    "pipeline": "buffalo_sc-scrfd640-nms04-align5-quality-v1",
+    "models": {
+      "det_500m.onnx": "5e4447f50245bbd7966bd6c0fa52938c61474a04ec7def48753668a9d8b4ea3a",
+      "w600k_mbf.onnx": "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f"
+    }
+  },
+  "objective": "minimum FNIR+FPIR; ties: lower FPIR then higher threshold",
+  "thresholds": {
+    "25": 0.33487480878829956,
+    "100": 0.3345760107040405,
+    "250": 0.3345760107040405
+  }
+}
