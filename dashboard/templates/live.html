@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live face test</title>
+<style>
+  body { max-width: 45rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui; color: #192d3d; }
+  video { display: block; width: 100%; aspect-ratio: 4/3; background: #14212a; object-fit: contain; transform: scaleX(-1); }
+  button { font: inherit; padding: .5rem 1rem; margin-right: .4rem; }
+  output { display: block; padding: .8rem 0; font-size: 1.4rem; font-weight: bold; }
+</style>
+<main>
+  <h1>Live face test</h1>
+  <p>Enrolled: {{ people|join(', ') }}. Face the camera one person at a time.</p>
+  <video autoplay muted playsinline aria-label="Camera preview"></video>
+  <output aria-live="polite">Camera off</output>
+  <button id="start">Start camera</button><button id="stop" disabled>Stop</button>
+  <p>Frames are processed on this computer. No photos or attendance records are saved.</p>
+</main>
+<script>
+  const video = document.querySelector('video');
+  const statusLine = document.querySelector('output');
+  const start = document.querySelector('#start');
+  const stop = document.querySelector('#stop');
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const messages = {
+    unknown: 'Unknown — no close match',
+    no_face: 'No face detected',
+    multiple_faces: 'Show one face at a time',
+    low_quality: 'Try better lighting and hold still',
+  };
+  let session;
+
+  function stopCamera(message = 'Camera off') {
+    session?.abort();
+    session = undefined;
+    video.srcObject?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    start.disabled = false;
+    stop.disabled = true;
+    statusLine.textContent = message;
+  }
+
+  start.onclick = async () => {
+    const controller = new AbortController();
+    session = controller;
+    const { signal } = controller;
+    start.disabled = true;
+    stop.disabled = false;
+    statusLine.textContent = 'Waiting for camera permission…';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+      });
+      if (signal.aborted) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      stream.getVideoTracks()[0].onended = () => {
+        if (!signal.aborted) stopCamera('Camera disconnected');
+      };
+      video.srcObject = stream;
+      await video.play();
+      if (signal.aborted) return;
+      statusLine.textContent = 'Checking frame…';
+      while (!signal.aborted) {
+        const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+        if (signal.aborted) return;
+        const response = await fetch('/identify', { method: 'POST', body: frame, signal });
+        if (!response.ok) throw new Error('Frame could not be processed.');
+        const {person, outcome} = await response.json();
+        if (signal.aborted) return;
+        statusLine.textContent = person || messages[outcome] || 'Try a clearer frame';
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+    } catch (error) {
+      if (!signal.aborted) stopCamera(`Camera stopped: ${error.message}`);
+    }
+  };
+  stop.onclick = () => stopCamera();
+  window.addEventListener('pagehide', () => stopCamera());
+</script>
+</html>

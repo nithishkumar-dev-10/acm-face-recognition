@@ -33,12 +33,16 @@ PY
     export ATTENDANCE_KEY="$(<"$secrets/embedding.key")"
     exec "$py" -m prototype.demo "$command" "$@"
     ;;
+  live)
+    export ATTENDANCE_KEY="$(<"$secrets/embedding.key")"
+    exec "$py" -m dashboard.live
+    ;;
   serve)
     echo "Open http://127.0.0.1:5050 · username: operator · password file: $secrets/operator.password"
     export ATTENDANCE_ADMIN_PASSWORD="$(<"$secrets/operator.password")"
     exec "$py" -m dashboard.app
     ;;
   *)
-    echo 'Usage: bash scripts/desk {init|probe|camera|serve} [options]'
+    echo 'Usage: bash scripts/desk {init|probe|camera|serve|live} [options]'
     ;;
 esac
